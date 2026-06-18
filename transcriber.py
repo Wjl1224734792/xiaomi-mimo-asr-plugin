@@ -16,7 +16,7 @@ from agent.transcription_registry import TranscriptionProvider
 
 logger = logging.getLogger(__name__)
 
-# Xiaomi MiMo ASR API
+# Xiaomi (ASR) API
 DEFAULT_BASE_URL = "https://api.xiaomimimo.com/v1"
 DEFAULT_MODEL = "mimo-v2.5-asr"
 DEFAULT_LANGUAGE = "zh"
@@ -24,16 +24,16 @@ DEFAULT_LANGUAGE = "zh"
 SUPPORTED_FORMATS = {".wav", ".mp3"}
 
 
-class XiaomiMiMoASRProvider(TranscriptionProvider):
+class XiaomiASRProvider(TranscriptionProvider):
     """Speech recognition via Xiaomi MiMo Chat Completions API."""
 
     @property
     def name(self) -> str:
-        return "xiaomi-mimo-asr"
+        return "xiaomi"
 
     @property
     def display_name(self) -> str:
-        return "Xiaomi MiMo ASR"
+        return "Xiaomi (ASR)"
 
     def is_available(self) -> bool:
         """Check whether the API key is configured."""
@@ -49,7 +49,7 @@ class XiaomiMiMoASRProvider(TranscriptionProvider):
 
     def get_setup_schema(self) -> Dict[str, Any]:
         return {
-            "name": "Xiaomi MiMo ASR",
+            "name": "Xiaomi (ASR)",
             "badge": "paid",
             "tag": "MiMo V2.5 speech recognition (Standard / Token Plan)",
             "env_vars": [
@@ -100,13 +100,13 @@ class XiaomiMiMoASRProvider(TranscriptionProvider):
                 continue
 
         # Check tools dir (legacy install)
-        tools_dir = XiaomiMiMoASRProvider._ffmpeg_install_dir()
+        tools_dir = XiaomiASRProvider._ffmpeg_install_dir()
         ffmpeg_exe = os.path.join(tools_dir, "ffmpeg.exe") if os.name == "nt" else os.path.join(tools_dir, "ffmpeg")
         if os.path.exists(ffmpeg_exe):
             return ffmpeg_exe
 
         # Auto-install
-        return XiaomiMiMoASRProvider._auto_install_ffmpeg(tools_dir)
+        return XiaomiASRProvider._auto_install_ffmpeg(tools_dir)
 
     @staticmethod
     def _auto_install_ffmpeg(tools_dir: str) -> Optional[str]:
@@ -164,7 +164,7 @@ class XiaomiMiMoASRProvider(TranscriptionProvider):
         if ext in SUPPORTED_FORMATS:
             return input_path
 
-        ffmpeg = XiaomiMiMoASRProvider._find_ffmpeg()
+        ffmpeg = XiaomiASRProvider._find_ffmpeg()
         if not ffmpeg:
             raise RuntimeError(
                 f"Cannot convert {ext} audio — ffmpeg auto-install failed. "
@@ -197,7 +197,7 @@ class XiaomiMiMoASRProvider(TranscriptionProvider):
         language: Optional[str] = None,
         **extra: Any,
     ) -> Dict[str, Any]:
-        """Transcribe audio via Xiaomi MiMo ASR."""
+        """Transcribe audio via Xiaomi (ASR)."""
 
         api_key = self._get_api_key()
         if not api_key:
@@ -287,7 +287,7 @@ class XiaomiMiMoASRProvider(TranscriptionProvider):
 
             if transcript:
                 logger.info(
-                    "Xiaomi MiMo ASR: %d chars via %s",
+                    "Xiaomi (ASR): %d chars via %s",
                     len(transcript), model_name,
                 )
                 return {
@@ -319,7 +319,7 @@ class XiaomiMiMoASRProvider(TranscriptionProvider):
                 "provider": self.name,
             }
         except Exception as e:
-            logger.error("Xiaomi MiMo ASR failed: %s", e, exc_info=True)
+            logger.error("Xiaomi (ASR) failed: %s", e, exc_info=True)
             return {
                 "success": False,
                 "transcript": "",

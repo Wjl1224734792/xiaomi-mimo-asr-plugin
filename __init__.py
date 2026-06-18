@@ -1,11 +1,10 @@
-"""Xiaomi MiMo V2.5 ASR plugin for Hermes Agent.
+"""Xiaomi speech plugin for Hermes Agent — ASR + TTS via MiMo Chat Completions API.
 
-Registers a TranscriptionProvider that calls MiMo's Chat Completions API
-with input_audio messages. Supports wav, mp3, and webm (auto-converts via ffmpeg).
+Provides:
+  - XiaomiASRProvider  (Speech-to-Text)
+  - XiaomiTTSProvider  (Text-to-Speech)
 
-Requirements:
-  - XIAOMI_API_KEY in ~/.hermes/.env
-  - ffmpeg (optional, for webm conversion)
+Shared config: XIAOMI_API_KEY + XIAOMI_BASE_URL in ~/.hermes/.env
 """
 
 from __future__ import annotations
@@ -16,9 +15,16 @@ logger = logging.getLogger(__name__)
 
 
 def register(ctx) -> None:
-    """Register the Xiaomi MiMo ASR provider. Called by plugin loader."""
-    from .transcriber import XiaomiMiMoASRProvider
-    from agent.transcription_registry import register_provider
+    """Register both ASR and TTS providers. Called by plugin loader."""
 
-    register_provider(XiaomiMiMoASRProvider())
-    logger.info("Xiaomi MiMo ASR plugin registered")
+    # ASR
+    from .transcriber import XiaomiASRProvider
+    from agent.transcription_registry import register_provider as register_stt
+    register_stt(XiaomiASRProvider())
+
+    # TTS
+    from .tts import XiaomiTTSProvider
+    from agent.tts_registry import register_provider as register_tts
+    register_tts(XiaomiTTSProvider())
+
+    logger.info("Xiaomi speech plugin registered (ASR + TTS)")
