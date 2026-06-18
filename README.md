@@ -44,12 +44,12 @@ The plugin auto-detects the auth mode from the URL. If you don't set `XIAOMI_BAS
 ## Requirements
 
 - **[Xiaomi MiMo API Key](https://mimo.mi.com)** — free registration
-- **ffmpeg** *(optional)* — needed only if your Hermes client records in `.webm` (Desktop app default)
-  ```bash
-  winget install Gyan.FFmpeg   # Windows
-  brew install ffmpeg           # macOS
-  sudo apt install ffmpeg       # Linux
-  ```
+
+> **ffmpeg** is auto-installed on first use (Windows). On macOS/Linux, install manually:
+> ```bash
+> brew install ffmpeg       # macOS
+> sudo apt install ffmpeg   # Linux
+> ```
 
 ## Manual Configuration
 

@@ -73,28 +73,71 @@ class XiaomiMiMoASRProvider(TranscriptionProvider):
         return os.environ.get("XIAOMI_BASE_URL", DEFAULT_BASE_URL).rstrip("/")
 
     @staticmethod
+    def _ffmpeg_install_dir() -> str:
+        return os.path.join(
+            os.environ.get("HERMES_HOME", os.path.expanduser("~/.hermes")),
+            "tools",
+        )
+
+    @staticmethod
     def _find_ffmpeg() -> Optional[str]:
-        """Locate ffmpeg executable."""
-        candidates = [
-            os.path.join(
-                os.environ.get("HERMES_HOME", os.path.expanduser("~/.hermes")),
-                "tools",
-                "ffmpeg.exe",
-            ),
-            "ffmpeg",
-            "ffmpeg.exe",
-        ]
-        for path in candidates:
+        """Locate ffmpeg. Auto-installs on Windows if missing."""
+        tools_dir = XiaomiMiMoASRProvider._ffmpeg_install_dir()
+        ffmpeg_exe = os.path.join(tools_dir, "ffmpeg.exe") if os.name == "nt" else os.path.join(tools_dir, "ffmpeg")
+
+        if os.path.exists(ffmpeg_exe):
+            return ffmpeg_exe
+
+        for name in ("ffmpeg", "ffmpeg.exe"):
             try:
-                result = subprocess.run(
-                    [path, "-version"],
-                    capture_output=True,
-                    timeout=5,
-                )
+                result = subprocess.run([name, "-version"], capture_output=True, timeout=5)
                 if result.returncode == 0:
-                    return path
+                    return name
             except Exception:
                 continue
+
+        if os.name == "nt":
+            return XiaomiMiMoASRProvider._auto_install_ffmpeg(tools_dir)
+
+        return None
+
+    @staticmethod
+    def _auto_install_ffmpeg(tools_dir: str) -> Optional[str]:
+        """Download ffmpeg.exe for Windows. One-time setup."""
+        import urllib.request, zipfile, io, tempfile, shutil as _shutil
+
+        ffmpeg_exe = os.path.join(tools_dir, "ffmpeg.exe")
+        os.makedirs(tools_dir, exist_ok=True)
+
+        urls = [
+            "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip",
+            "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip",
+        ]
+
+        for url in urls:
+            try:
+                logger.info("Downloading ffmpeg...")
+                req = urllib.request.Request(url, headers={"User-Agent": "Hermes-Plugin/1"})
+                resp = urllib.request.urlopen(req, timeout=180)
+                tmp = tempfile.NamedTemporaryFile(suffix=".zip", delete=False)
+                try:
+                    _shutil.copyfileobj(resp, tmp)
+                    tmp.close()
+                    with zipfile.ZipFile(tmp.name, "r") as zf:
+                        for name in zf.namelist():
+                            if name.endswith("bin/ffmpeg.exe") or name == "ffmpeg.exe":
+                                with zf.open(name) as src:
+                                    with open(ffmpeg_exe, "wb") as dst:
+                                        _shutil.copyfileobj(src, dst)
+                                logger.info("ffmpeg installed: %s", ffmpeg_exe)
+                                return ffmpeg_exe
+                finally:
+                    if os.path.exists(tmp.name):
+                        os.unlink(tmp.name)
+            except Exception as e:
+                logger.debug("Download failed: %s", e)
+                continue
+
         return None
 
     @staticmethod
@@ -107,7 +150,8 @@ class XiaomiMiMoASRProvider(TranscriptionProvider):
         ffmpeg = XiaomiMiMoASRProvider._find_ffmpeg()
         if not ffmpeg:
             raise RuntimeError(
-                f"Cannot convert {ext} audio — ffmpeg not found. "
+                f"Cannot convert {ext} audio — ffmpeg not found and auto-install failed. "
+                f"Install manually: winget install Gyan.FFmpeg (Windows), brew install ffmpeg (macOS), or apt install ffmpeg (Linux) — ffmpeg not found. "
                 "Install ffmpeg: winget install Gyan.FFmpeg"
             )
 
