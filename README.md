@@ -1,36 +1,45 @@
-# Xiaomi MiMo ASR Plugin for Hermes Agent
+# Xiaomi MiMo ASR — Hermes Agent Plugin
 
-Speech recognition plugin using **Xiaomi MiMo V2.5 ASR** via the Chat Completions API.
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Hermes Plugin](https://img.shields.io/badge/Hermes-Plugin-8A2BE2)](https://hermes-agent.nousresearch.com)
 
-## Features
+Speech recognition plugin for [Hermes Agent](https://github.com/NousResearch/hermes-agent), powered by **Xiaomi MiMo V2.5 ASR**.
 
-- High-accuracy Chinese speech recognition — Mandarin, Cantonese, Wu, Minnan, Sichuan dialects
-- English & auto language detection
-- Robust in noisy environments, overlapping speech, far-field, background music
-- Automatic punctuation and proper noun recognition
+## Highlights
 
-## Installation
+| Feature | Detail |
+|---------|--------|
+| 🀄 **Chinese-first** | Mandarin, Cantonese, Wu, Minnan, Sichuan — with dialect-native recognition |
+| 🌐 **Multilingual** | Also supports English and automatic language detection |
+| 🎵 **Music + noise** | Lyrics transcription over backing tracks; robust in noisy environments |
+| 📝 **Smart formatting** | Automatic punctuation, named entity recognition, no post-processing needed |
+
+## Quick Start
 
 ```bash
-hermes plugins install <your-username>/xiaomi-mimo-asr-plugin
+# 1. Install
+hermes plugins install Wjl1224734792/xiaomi-mimo-asr-plugin
+
+# 2. Add your API key to ~/.hermes/.env
+XIAOMI_API_KEY=***
+
+# 3. Restart Hermes, then in any session:
+/voice on
 ```
 
 ## Requirements
 
-1. **Xiaomi API Key** — Get from [MiMo Console](https://mimo.mi.com) (Token Plan)
-   Add to `~/.hermes/.env`:
-   ```
-   XIAOMI_API_KEY=your-key
-   ```
+- **[Xiaomi MiMo API Key](https://mimo.mi.com)** — free registration, pay-as-you-go via Token Plan
+- **ffmpeg** *(optional)* — needed only if your Hermes client records in `.webm` (Desktop app default). Without it, `.wav` and `.mp3` work natively.
+  ```bash
+  winget install Gyan.FFmpeg   # Windows
+  brew install ffmpeg           # macOS
+  sudo apt install ffmpeg       # Linux
+  ```
 
-2. **ffmpeg** (for webm support — Hermes Desktop records in webm):
-   ```
-   winget install Gyan.FFmpeg
-   ```
+## Manual Configuration
 
-## Configuration
-
-Add to `~/.hermes/config.yaml`:
+If you prefer manual setup over `hermes plugins install`, add to `~/.hermes/config.yaml`:
 
 ```yaml
 stt:
@@ -41,19 +50,27 @@ plugins:
     - xiaomi-mimo-asr
 ```
 
-## Usage
+## API
 
-Restart Hermes, then:
-```
-/voice on
-```
-
-## How It Works
+This plugin uses the [MiMo Chat Completions API](https://mimo.mi.com/docs/zh-CN/quick-start/usage-guide/audio/Speech-Recognition) with `input_audio` message type.
 
 ```
-Voice (.webm) -> ffmpeg -> .wav -> Base64 -> MiMo API -> Transcript
+POST https://token-plan-cn.xiaomimimo.com/v1/chat/completions
+Authorization: Bearer $XIAOMI_API_KEY
+
+{
+  "model": "mimo-v2.5-asr",
+  "messages": [{
+    "role": "user",
+    "content": [{
+      "type": "input_audio",
+      "input_audio": {"data": "data:audio/wav;base64,..."}
+    }]
+  }],
+  "asr_options": {"language": "zh"}
+}
 ```
 
 ## License
 
-MIT
+MIT — see [LICENSE](LICENSE).
