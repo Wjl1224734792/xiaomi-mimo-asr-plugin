@@ -1,0 +1,16 @@
+name: xiaomi-mimo-asr
+version: 1.0.0
+description: "Xiaomi MiMo V2.5 ASR speech recognition — Chat Completions API with input_audio. Supports Chinese, English, and Chinese dialects."
+author: "Hermes Community"
+kind: backend
+provides_stt: true
+homepage: "https://mimo.mi.com/docs/zh-CN/quick-start/usage-guide/audio/Speech-Recognition"
+tags:
+  - stt
+  - speech-to-text
+  - xiaomi
+  - chinese
+platforms:
+  - linux
+  - macos
+  - windows
