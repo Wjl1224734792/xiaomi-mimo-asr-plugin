@@ -39,6 +39,14 @@ class XiaomiMiMoASRProvider(TranscriptionProvider):
         """Check whether the API key is configured."""
         return bool(self._get_api_key())
 
+    def list_models(self):
+        return [
+            {"id": "mimo-v2.5-asr", "display": "MiMo V2.5 ASR (Chinese + English + Dialects)", "languages": ["zh", "en", "auto"]},
+        ]
+
+    def default_model(self):
+        return "mimo-v2.5-asr"
+
     def get_setup_schema(self) -> Dict[str, Any]:
         return {
             "name": "Xiaomi MiMo ASR",

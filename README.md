@@ -77,6 +77,16 @@ Voice recording (.webm)
 
 See [MiMo Speech Recognition docs](https://mimo.mi.com/docs/zh-CN/quick-start/usage-guide/audio/Speech-Recognition) for API details.
 
+## Configuration
+
+The plugin appears in **Settings → Speech-to-Text** after install. You can:
+
+- **Select** Xiaomi MiMo ASR as the active provider
+- **Set model** — currently `mimo-v2.5-asr` (Chinese + English + dialects)
+- **Set API Key** and **Base URL** directly from the UI
+
+Or configure manually in `~/.hermes/config.yaml` + `~/.hermes/.env`.
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
