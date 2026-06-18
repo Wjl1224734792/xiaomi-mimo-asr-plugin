@@ -81,13 +81,8 @@ class XiaomiMiMoASRProvider(TranscriptionProvider):
 
     @staticmethod
     def _find_ffmpeg() -> Optional[str]:
-        """Locate ffmpeg. Auto-installs on Windows if missing."""
-        tools_dir = XiaomiMiMoASRProvider._ffmpeg_install_dir()
-        ffmpeg_exe = os.path.join(tools_dir, "ffmpeg.exe") if os.name == "nt" else os.path.join(tools_dir, "ffmpeg")
-
-        if os.path.exists(ffmpeg_exe):
-            return ffmpeg_exe
-
+        """Locate ffmpeg, auto-installing via system package manager if missing."""
+        # Check PATH first
         for name in ("ffmpeg", "ffmpeg.exe"):
             try:
                 result = subprocess.run([name, "-version"], capture_output=True, timeout=5)
@@ -96,46 +91,60 @@ class XiaomiMiMoASRProvider(TranscriptionProvider):
             except Exception:
                 continue
 
-        if os.name == "nt":
-            return XiaomiMiMoASRProvider._auto_install_ffmpeg(tools_dir)
+        # Check tools dir (legacy install)
+        tools_dir = XiaomiMiMoASRProvider._ffmpeg_install_dir()
+        ffmpeg_exe = os.path.join(tools_dir, "ffmpeg.exe") if os.name == "nt" else os.path.join(tools_dir, "ffmpeg")
+        if os.path.exists(ffmpeg_exe):
+            return ffmpeg_exe
 
-        return None
+        # Auto-install
+        return XiaomiMiMoASRProvider._auto_install_ffmpeg(tools_dir)
 
     @staticmethod
     def _auto_install_ffmpeg(tools_dir: str) -> Optional[str]:
-        """Download ffmpeg.exe for Windows. One-time setup."""
-        import urllib.request, zipfile, io, tempfile, shutil as _shutil
+        """Install ffmpeg via system package manager. One-time setup.
 
-        ffmpeg_exe = os.path.join(tools_dir, "ffmpeg.exe")
-        os.makedirs(tools_dir, exist_ok=True)
+        Returns path to ffmpeg on success, None on failure.
+        """
+        import platform
 
-        urls = [
-            "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip",
-            "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip",
-        ]
+        system = platform.system()
+        install_cmds: list[list[str]] = []
 
-        for url in urls:
+        if system == "Windows":
+            install_cmds = [
+                ["winget", "install", "--id", "Gyan.FFmpeg", "--accept-source-agreements", "--accept-package-agreements"],
+            ]
+        elif system == "Darwin":
+            install_cmds = [
+                ["brew", "install", "ffmpeg"],
+            ]
+        elif system == "Linux":
+            install_cmds = [
+                ["sudo", "apt-get", "install", "-y", "ffmpeg"],
+                ["sudo", "dnf", "install", "-y", "ffmpeg-free"],
+                ["sudo", "pacman", "-S", "--noconfirm", "ffmpeg"],
+            ]
+
+        for cmd in install_cmds:
             try:
-                logger.info("Downloading ffmpeg...")
-                req = urllib.request.Request(url, headers={"User-Agent": "Hermes-Plugin/1"})
-                resp = urllib.request.urlopen(req, timeout=180)
-                tmp = tempfile.NamedTemporaryFile(suffix=".zip", delete=False)
-                try:
-                    _shutil.copyfileobj(resp, tmp)
-                    tmp.close()
-                    with zipfile.ZipFile(tmp.name, "r") as zf:
-                        for name in zf.namelist():
-                            if name.endswith("bin/ffmpeg.exe") or name == "ffmpeg.exe":
-                                with zf.open(name) as src:
-                                    with open(ffmpeg_exe, "wb") as dst:
-                                        _shutil.copyfileobj(src, dst)
-                                logger.info("ffmpeg installed: %s", ffmpeg_exe)
-                                return ffmpeg_exe
-                finally:
-                    if os.path.exists(tmp.name):
-                        os.unlink(tmp.name)
+                logger.info("Installing ffmpeg: %s", " ".join(cmd))
+                result = subprocess.run(
+                    cmd, capture_output=True, text=True, timeout=300,
+                )
+                if result.returncode == 0:
+                    # Verify it's now on PATH
+                    for name in ("ffmpeg", "ffmpeg.exe"):
+                        try:
+                            subprocess.run([name, "-version"], capture_output=True, timeout=5, check=True)
+                            logger.info("ffmpeg installed successfully via %s", cmd[0])
+                            return name
+                        except Exception:
+                            continue
+                else:
+                    logger.debug("%s failed (rc=%d): %s", cmd[0], result.returncode, result.stderr[:200])
             except Exception as e:
-                logger.debug("Download failed: %s", e)
+                logger.debug("%s not available: %s", cmd[0], e)
                 continue
 
         return None
@@ -150,7 +159,7 @@ class XiaomiMiMoASRProvider(TranscriptionProvider):
         ffmpeg = XiaomiMiMoASRProvider._find_ffmpeg()
         if not ffmpeg:
             raise RuntimeError(
-                f"Cannot convert {ext} audio — ffmpeg not found and auto-install failed. "
+                f"Cannot convert {ext} audio — ffmpeg auto-install failed. "
                 f"Install manually: winget install Gyan.FFmpeg (Windows), brew install ffmpeg (macOS), or apt install ffmpeg (Linux) — ffmpeg not found. "
                 "Install ffmpeg: winget install Gyan.FFmpeg"
             )

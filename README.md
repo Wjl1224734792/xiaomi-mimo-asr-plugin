@@ -45,11 +45,12 @@ The plugin auto-detects the auth mode from the URL. If you don't set `XIAOMI_BAS
 
 - **[Xiaomi MiMo API Key](https://mimo.mi.com)** — free registration
 
-> **ffmpeg** is auto-installed on first use (Windows). On macOS/Linux, install manually:
-> ```bash
-> brew install ffmpeg       # macOS
-> sudo apt install ffmpeg   # Linux
-> ```
+> **ffmpeg** is auto-installed on first use via system package manager:
+> - Windows: `winget install Gyan.FFmpeg`
+> - macOS: `brew install ffmpeg`
+> - Linux: `sudo apt install ffmpeg`
+>
+> No manual setup needed — happens automatically on the first `/voice on`.
 
 ## Manual Configuration
 
