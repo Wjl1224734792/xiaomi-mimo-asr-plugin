@@ -12,7 +12,7 @@ Speech recognition plugin for [Hermes Agent](https://github.com/NousResearch/her
 | 🀄 **Chinese-first** | Mandarin, Cantonese, Wu, Minnan, Sichuan — with dialect-native recognition |
 | 🌐 **Multilingual** | Also supports English and automatic language detection |
 | 🎵 **Music + noise** | Lyrics transcription over backing tracks; robust in noisy environments |
-| 📝 **Smart formatting** | Automatic punctuation, named entity recognition, no post-processing needed |
+| 📝 **Smart formatting** | Automatic punctuation, named entity recognition |
 
 ## Quick Start
 
@@ -21,16 +21,30 @@ Speech recognition plugin for [Hermes Agent](https://github.com/NousResearch/her
 hermes plugins install Wjl1224734792/xiaomi-mimo-asr-plugin
 
 # 2. Add your API key to ~/.hermes/.env
-XIAOMI_API_KEY=***
+XIAOMI_API_KEY=***# 3. (Optional) Choose API endpoint
+XIAOMI_BASE_URL=***
 
-# 3. Restart Hermes, then in any session:
+# 4. Restart Hermes, then:
 /voice on
 ```
 
+## API Endpoints
+
+Xiaomi MiMo offers two billing modes:
+
+| Mode | Base URL | Auth Header | Set in `.env` |
+|------|----------|-------------|---------------|
+| **按量付费** (Pay-per-call) | `https://api.xiaomimimo.com/v1` | `api-key` | *(default)* |
+| **Token Plan** (Prepaid) | `https://token-plan-cn.xiaomimimo.com/v1` | `Authorization: Bearer` | `XIAOMI_BASE_URL=https://token-plan-cn.xiaomimimo.com/v1` |
+
+The plugin auto-detects the auth mode from the URL. If you don't set `XIAOMI_BASE_URL`, it defaults to the standard pay-per-call endpoint.
+
+> **Note**: Your API key must match the endpoint type. Keys from the Token Plan console only work with the Token Plan endpoint.
+
 ## Requirements
 
-- **[Xiaomi MiMo API Key](https://mimo.mi.com)** — free registration, pay-as-you-go via Token Plan
-- **ffmpeg** *(optional)* — needed only if your Hermes client records in `.webm` (Desktop app default). Without it, `.wav` and `.mp3` work natively.
+- **[Xiaomi MiMo API Key](https://mimo.mi.com)** — free registration
+- **ffmpeg** *(optional)* — needed only if your Hermes client records in `.webm` (Desktop app default)
   ```bash
   winget install Gyan.FFmpeg   # Windows
   brew install ffmpeg           # macOS
@@ -39,7 +53,7 @@ XIAOMI_API_KEY=***
 
 ## Manual Configuration
 
-If you prefer manual setup over `hermes plugins install`, add to `~/.hermes/config.yaml`:
+If you prefer manual setup, add to `~/.hermes/config.yaml`:
 
 ```yaml
 stt:
@@ -50,26 +64,17 @@ plugins:
     - xiaomi-mimo-asr
 ```
 
-## API
-
-This plugin uses the [MiMo Chat Completions API](https://mimo.mi.com/docs/zh-CN/quick-start/usage-guide/audio/Speech-Recognition) with `input_audio` message type.
+## How It Works
 
 ```
-POST https://token-plan-cn.xiaomimimo.com/v1/chat/completions
-Authorization: Bearer $XIAOMI_API_KEY
-
-{
-  "model": "mimo-v2.5-asr",
-  "messages": [{
-    "role": "user",
-    "content": [{
-      "type": "input_audio",
-      "input_audio": {"data": "data:audio/wav;base64,..."}
-    }]
-  }],
-  "asr_options": {"language": "zh"}
-}
+Voice recording (.webm) 
+  → ffmpeg converts to .wav
+  → Base64 encode
+  → POST /v1/chat/completions (input_audio message)
+  → Extract transcript from response
 ```
+
+See [MiMo Speech Recognition docs](https://mimo.mi.com/docs/zh-CN/quick-start/usage-guide/audio/Speech-Recognition) for API details.
 
 ## License
 

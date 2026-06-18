@@ -17,7 +17,7 @@ from agent.transcription_registry import TranscriptionProvider
 logger = logging.getLogger(__name__)
 
 # Xiaomi MiMo ASR API
-DEFAULT_BASE_URL = "https://token-plan-cn.xiaomimimo.com/v1"
+DEFAULT_BASE_URL = "https://api.xiaomimimo.com/v1"
 DEFAULT_MODEL = "mimo-v2.5-asr"
 DEFAULT_LANGUAGE = "zh"
 
@@ -43,12 +43,17 @@ class XiaomiMiMoASRProvider(TranscriptionProvider):
         return {
             "name": "Xiaomi MiMo ASR",
             "badge": "paid",
-            "tag": "MiMo V2.5 speech recognition via Token Plan",
+            "tag": "MiMo V2.5 speech recognition (Standard / Token Plan)",
             "env_vars": [
                 {
                     "key": "XIAOMI_API_KEY",
-                    "prompt": "Xiaomi MiMo API Key (from Token Plan console)",
+                    "prompt": "Xiaomi MiMo API Key",
                     "url": "https://mimo.mi.com",
+                },
+                {
+                    "key": "XIAOMI_BASE_URL",
+                    "prompt": "API base URL (default: api.xiaomimimo.com/v1, Token Plan: token-plan-cn.xiaomimimo.com/v1)",
+                    "url": "https://mimo.mi.com/docs/zh-CN/quick-start/usage-guide/audio/Speech-Recognition",
                 },
             ],
         }
@@ -195,10 +200,18 @@ class XiaomiMiMoASRProvider(TranscriptionProvider):
             }
 
             url = f"{base_url}/chat/completions"
-            headers = {
-                "Authorization": f"Bearer {api_key}",
-                "Content-Type": "application/json",
-            }
+
+            # Auth mode: Token Plan uses Bearer, standard API uses api-key
+            if "token-plan" in base_url:
+                headers = {
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                }
+            else:
+                headers = {
+                    "api-key": api_key,
+                    "Content-Type": "application/json",
+                }
 
             req = Request(url, data=json.dumps(body).encode("utf-8"), headers=headers)
             resp = urlopen(req, timeout=60)
