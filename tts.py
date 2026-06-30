@@ -1,5 +1,4 @@
 """Xiaomi MiMo TTS Provider — text-to-speech via Chat Completions API."""
-
 from __future__ import annotations
 
 import base64
@@ -11,12 +10,15 @@ from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 
 from agent.tts_provider import TTSProvider
+from .utils import get_api_key, get_base_url, build_auth_headers
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_BASE_URL = "https://api.xiaomimimo.com/v1"
 DEFAULT_MODEL = "mimo-v2.5-tts"
 DEFAULT_VOICE = "冰糖"
+
+MAX_TEXT_LENGTH = 5000  # MiMo TTS API 文本长度上限（字符）
+SUPPORTED_FORMATS = {"wav", "mp3", "pcm"}
 
 TTS_MODELS: List[Dict[str, Any]] = [
     {"id": "mimo-v2.5-tts", "display": "MiMo TTS (Preset Voices)", "languages": ["zh", "en"]},
@@ -95,6 +97,22 @@ class XiaomiTTSProvider(TTSProvider):
         if not api_key:
             raise RuntimeError("XIAOMI_API_KEY not set")
 
+        # Validate format
+        if format not in SUPPORTED_FORMATS:
+            raise ValueError(
+                f"Unsupported audio format '{format}'. "
+                f"Supported: {', '.join(sorted(SUPPORTED_FORMATS))}"
+            )
+
+        # Validate text length
+        if not text or not text.strip():
+            raise ValueError("TTS text must not be empty")
+        if len(text) > MAX_TEXT_LENGTH:
+            raise ValueError(
+                f"TTS text too long ({len(text)} chars, max {MAX_TEXT_LENGTH}). "
+                "Split into shorter segments."
+            )
+
         base_url = self._get_base_url()
         model_name = model or self.default_model()
         voice_id = voice or self.default_voice()
@@ -110,14 +128,21 @@ class XiaomiTTSProvider(TTSProvider):
                 "voice": voice_id,
             },
         }
+        if speed is not None:
+            body["audio"]["speed"] = speed
 
         url = f"{base_url}/chat/completions"
-        headers = self._auth_headers(api_key, base_url)
+        headers = build_auth_headers(api_key, base_url)
+
+        logger.debug(
+            "Xiaomi TTS: POST %s (model=%s, voice=%s, fmt=%s, chars=%d)",
+            url, model_name, voice_id, format, len(text),
+        )
 
         try:
             req = Request(url, data=json.dumps(body).encode("utf-8"), headers=headers)
-            resp = urlopen(req, timeout=60)
-            result = json.loads(resp.read().decode("utf-8"))
+            with urlopen(req, timeout=60) as resp:
+                result = json.loads(resp.read().decode("utf-8"))
 
             choices = result.get("choices", [])
             if not choices:
@@ -131,6 +156,12 @@ class XiaomiTTSProvider(TTSProvider):
                 raise RuntimeError("No audio data in MiMo TTS response")
 
             audio_bytes = base64.b64decode(audio_b64)
+
+            # Ensure parent directory exists
+            out_dir = os.path.dirname(output_path)
+            if out_dir:
+                os.makedirs(out_dir, exist_ok=True)
+
             with open(output_path, "wb") as f:
                 f.write(audio_bytes)
 
@@ -148,15 +179,8 @@ class XiaomiTTSProvider(TTSProvider):
     # ------------------------------------------------------------------
     @staticmethod
     def _get_api_key() -> str:
-        return os.environ.get("XIAOMI_API_KEY", "").strip()
+        return get_api_key()
 
     @staticmethod
     def _get_base_url() -> str:
-        return os.environ.get("XIAOMI_BASE_URL", DEFAULT_BASE_URL).rstrip("/")
-
-    @staticmethod
-    def _auth_headers(api_key: str, base_url: str) -> Dict[str, str]:
-        common = {"Content-Type": "application/json"}
-        if "token-plan" in base_url:
-            return {"Authorization": f"Bearer {api_key}", **common}
-        return {"api-key": api_key, **common}
+        return get_base_url()

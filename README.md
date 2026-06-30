@@ -76,6 +76,20 @@ plugins:
 
 See [MiMo Speech Docs](https://mimo.mi.com/docs/zh-CN/quick-start/usage-guide/audio) for API details.
 
+## Changelog
+
+### v2.1.0
+- Fix: ffmpeg finder now cached (no repeated install checks)
+- Fix: `urlopen` connection leak in ASR and TTS
+- Fix: audio size check now consistent (raw bytes, not base64)
+- Fix: ASR/TTS registration isolated — one failure doesn't block the other
+- Fix: TTS validates text length and audio format before API call
+- Fix: TTS creates output directory automatically
+- Fix: ffmpeg error message no longer duplicated
+- Feat: `requires_env` in plugin.yaml — prompts for API key on install
+- Feat: shared `utils.py` eliminates code duplication
+- Feat: unit tests added (33 tests)
+
 ## License
 
 MIT — see [LICENSE](LICENSE).

@@ -13,11 +13,10 @@ from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 
 from agent.transcription_registry import TranscriptionProvider
+from .utils import get_api_key, get_base_url, build_auth_headers, find_ffmpeg
 
 logger = logging.getLogger(__name__)
 
-# Xiaomi (ASR) API
-DEFAULT_BASE_URL = "https://api.xiaomimimo.com/v1"
 DEFAULT_MODEL = "mimo-v2.5-asr"
 DEFAULT_LANGUAGE = "zh"
 
@@ -72,90 +71,11 @@ class XiaomiASRProvider(TranscriptionProvider):
 
     @staticmethod
     def _get_api_key() -> str:
-        return (
-            os.environ.get("XIAOMI_API_KEY", "")
-        ).strip()
+        return get_api_key()
 
     @staticmethod
     def _get_base_url() -> str:
-        return os.environ.get("XIAOMI_BASE_URL", DEFAULT_BASE_URL).rstrip("/")
-
-    @staticmethod
-    def _ffmpeg_install_dir() -> str:
-        return os.path.join(
-            os.environ.get("HERMES_HOME", os.path.expanduser("~/.hermes")),
-            "tools",
-        )
-
-    @staticmethod
-    def _find_ffmpeg() -> Optional[str]:
-        """Locate ffmpeg, auto-installing via system package manager if missing."""
-        # Check PATH first
-        for name in ("ffmpeg", "ffmpeg.exe"):
-            try:
-                result = subprocess.run([name, "-version"], capture_output=True, timeout=5)
-                if result.returncode == 0:
-                    return name
-            except Exception:
-                continue
-
-        # Check tools dir (legacy install)
-        tools_dir = XiaomiASRProvider._ffmpeg_install_dir()
-        ffmpeg_exe = os.path.join(tools_dir, "ffmpeg.exe") if os.name == "nt" else os.path.join(tools_dir, "ffmpeg")
-        if os.path.exists(ffmpeg_exe):
-            return ffmpeg_exe
-
-        # Auto-install
-        return XiaomiASRProvider._auto_install_ffmpeg(tools_dir)
-
-    @staticmethod
-    def _auto_install_ffmpeg(tools_dir: str) -> Optional[str]:
-        """Install ffmpeg via system package manager. One-time setup.
-
-        Returns path to ffmpeg on success, None on failure.
-        """
-        import platform
-
-        system = platform.system()
-        install_cmds: list[list[str]] = []
-
-        if system == "Windows":
-            install_cmds = [
-                ["winget", "install", "--id", "Gyan.FFmpeg", "--accept-source-agreements", "--accept-package-agreements"],
-            ]
-        elif system == "Darwin":
-            install_cmds = [
-                ["brew", "install", "ffmpeg"],
-            ]
-        elif system == "Linux":
-            install_cmds = [
-                ["sudo", "apt-get", "install", "-y", "ffmpeg"],
-                ["sudo", "dnf", "install", "-y", "ffmpeg-free"],
-                ["sudo", "pacman", "-S", "--noconfirm", "ffmpeg"],
-            ]
-
-        for cmd in install_cmds:
-            try:
-                logger.info("Installing ffmpeg: %s", " ".join(cmd))
-                result = subprocess.run(
-                    cmd, capture_output=True, text=True, timeout=300,
-                )
-                if result.returncode == 0:
-                    # Verify it's now on PATH
-                    for name in ("ffmpeg", "ffmpeg.exe"):
-                        try:
-                            subprocess.run([name, "-version"], capture_output=True, timeout=5, check=True)
-                            logger.info("ffmpeg installed successfully via %s", cmd[0])
-                            return name
-                        except Exception:
-                            continue
-                else:
-                    logger.debug("%s failed (rc=%d): %s", cmd[0], result.returncode, result.stderr[:200])
-            except Exception as e:
-                logger.debug("%s not available: %s", cmd[0], e)
-                continue
-
-        return None
+        return get_base_url()
 
     @staticmethod
     def _convert_to_wav(input_path: str) -> str:
@@ -164,12 +84,12 @@ class XiaomiASRProvider(TranscriptionProvider):
         if ext in SUPPORTED_FORMATS:
             return input_path
 
-        ffmpeg = XiaomiASRProvider._find_ffmpeg()
+        ffmpeg = find_ffmpeg()
         if not ffmpeg:
             raise RuntimeError(
-                f"Cannot convert {ext} audio — ffmpeg auto-install failed. "
-                f"Install manually: winget install Gyan.FFmpeg (Windows), brew install ffmpeg (macOS), or apt install ffmpeg (Linux) — ffmpeg not found. "
-                "Install ffmpeg: winget install Gyan.FFmpeg"
+                f"Cannot convert {ext} audio — ffmpeg not found. "
+                "Install it: winget install Gyan.FFmpeg (Windows), "
+                "brew install ffmpeg (macOS), or apt install ffmpeg (Linux)."
             )
 
         output_path = os.path.splitext(input_path)[0] + "_conv.wav"
@@ -236,12 +156,13 @@ class XiaomiASRProvider(TranscriptionProvider):
 
             audio_b64 = base64.b64encode(audio_bytes).decode("utf-8")
 
-            # 10 MB limit
-            if len(audio_b64) > 10 * 1024 * 1024:
+            # 10 MB limit (check raw bytes, not base64)
+            max_bytes = 10 * 1024 * 1024
+            if len(audio_bytes) > max_bytes:
                 return {
                     "success": False,
                     "transcript": "",
-                    "error": f"Audio too large ({len(audio_bytes)} bytes, max 10 MB)",
+                    "error": f"Audio too large ({len(audio_bytes):,} bytes, max {max_bytes:,} bytes)",
                     "provider": self.name,
                 }
 
@@ -261,22 +182,13 @@ class XiaomiASRProvider(TranscriptionProvider):
             }
 
             url = f"{base_url}/chat/completions"
+            headers = build_auth_headers(api_key, base_url)
 
-            # Auth mode: Token Plan uses Bearer, standard API uses api-key
-            if "token-plan" in base_url:
-                headers = {
-                    "Authorization": f"Bearer {api_key}",
-                    "Content-Type": "application/json",
-                }
-            else:
-                headers = {
-                    "api-key": api_key,
-                    "Content-Type": "application/json",
-                }
+            logger.debug("Xiaomi ASR: POST %s (model=%s, lang=%s)", url, model_name, lang)
 
             req = Request(url, data=json.dumps(body).encode("utf-8"), headers=headers)
-            resp = urlopen(req, timeout=60)
-            result = json.loads(resp.read().decode("utf-8"))
+            with urlopen(req, timeout=60) as resp:
+                result = json.loads(resp.read().decode("utf-8"))
 
             # Extract transcript from response
             transcript = ""

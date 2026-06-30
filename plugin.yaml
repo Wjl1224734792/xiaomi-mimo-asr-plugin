@@ -1,11 +1,13 @@
 name: xiaomi
-version: 2.0.0
+version: 2.1.0
 description: "Xiaomi MiMo speech plugin — ASR + TTS via Chat Completions API. 8 voices, Chinese/English/dialects, auto ffmpeg install."
 author: "Wjl1224734792"
 kind: backend
 provides_stt: true
 provides_tts: true
 homepage: "https://mimo.mi.com/docs/zh-CN/quick-start/usage-guide/audio"
+requires_env:
+  - XIAOMI_API_KEY
 tags:
   - stt
   - tts
