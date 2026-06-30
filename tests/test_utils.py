@@ -1,6 +1,6 @@
 """Tests for shared utility functions."""
 import os
-from unittest.mock import patch
+from unittest.mock import patch, MagicMock
 import pytest
 
 from xiaomi_mimo_plugin.utils import (
@@ -8,6 +8,7 @@ from xiaomi_mimo_plugin.utils import (
     get_base_url,
     is_token_plan,
     build_auth_headers,
+    _hermes_tools_dir,
 )
 
 
@@ -58,3 +59,14 @@ class TestBuildAuthHeaders:
         headers = build_auth_headers("my-key", "https://token-plan-cn.xiaomimimo.com/v1")
         assert headers["Authorization"] == "Bearer my-key"
         assert "api-key" not in headers
+
+
+class TestHermesToolsDir:
+    def test_default_path(self):
+        with patch.dict(os.environ, {}, clear=True):
+            result = _hermes_tools_dir()
+            assert result.endswith(os.path.join(".hermes", "tools"))
+
+    def test_custom_hermes_home(self):
+        with patch.dict(os.environ, {"HERMES_HOME": "/custom/hermes"}):
+            assert _hermes_tools_dir() == os.path.join("/custom/hermes", "tools")

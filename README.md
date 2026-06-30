@@ -78,6 +78,11 @@ See [MiMo Speech Docs](https://mimo.mi.com/docs/zh-CN/quick-start/usage-guide/au
 
 ## Changelog
 
+### v2.2.0
+- Feat: ffmpeg auto-downloads on first use — no sudo/winget/brew needed
+- Feat: downloads minimal essentials build (~80MB) directly to ~/.hermes/tools/ffmpeg/
+- Feat: supports Windows/Linux/macOS with platform-specific packages
+
 ### v2.1.0
 - Fix: ffmpeg finder now cached (no repeated install checks)
 - Fix: `urlopen` connection leak in ASR and TTS
