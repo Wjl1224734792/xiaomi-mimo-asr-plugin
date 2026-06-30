@@ -40,11 +40,10 @@ def _load_module(name: str, filepath: str):
     return mod
 
 
-# Register parent package first (empty — __init__.py will re-register)
-pkg = type(sys)("__init__")
+# Register parent package by loading __init__.py
+pkg = _load_module(PACKAGE_NAME, os.path.join(PLUGIN_ROOT, "__init__.py"))
 pkg.__path__ = [PLUGIN_ROOT]
 pkg.__package__ = PACKAGE_NAME
-sys.modules[PACKAGE_NAME] = pkg
 
 # Load sub-modules with correct package context so relative imports resolve
 _load_module(f"{PACKAGE_NAME}.utils", os.path.join(PLUGIN_ROOT, "utils.py"))
